@@ -1,0 +1,173 @@
+<<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BitcoinSales App</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+:root{--blue:#3b82f6;--bg:#eef3ff;--card:#fff}
+body{margin:0;font-family:Arial;background:var(--bg)}
+header{display:flex;justify-content:space-between;align-items:center;padding:10px 15px;background:#fff;border-bottom:1px solid #ddd}
+.logo{display:flex;align-items:center;gap:8px;font-weight:bold}
+.logo img{width:24px}
+.balance{font-size:14px}
+.tabs{position:fixed;bottom:0;width:100%;display:flex;background:#fff;border-top:1px solid #ccc}
+.tab{flex:1;text-align:center;padding:10px;cursor:pointer}
+.active{color:var(--blue);font-weight:bold}
+.container{padding:10px;padding-bottom:60px}
+.card{background:var(--card);padding:10px;border-radius:8px;margin-bottom:10px;border:1px solid #ddd}
+.price{color:var(--blue)}
+input,button{width:100%;padding:8px;margin-top:5px}
+button{background:var(--blue);color:#fff;border:none;border-radius:5px}
+.hidden{display:none}
+.login{display:flex;flex-direction:column;justify-content:center;align-items:center;height:100vh}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login" class="login">
+<h2>Bem-vindo</h2>
+<input id="username" placeholder="Ex: Carlos">
+<button onclick="enter()">Entrar</button>
+</div>
+
+<!-- APP -->
+<div id="app" class="hidden">
+<header>
+<div class="logo">
+<img src="https://cryptologos.cc/logos/bitcoin-btc-logo.png">
+<span id="userLabel">BitcoinSales</span>
+</div>
+<div class="balance" onclick="editBalance()" id="balance">R$ 3900</div>
+</header>
+
+<div class="container">
+
+<div id="news">
+<div id="newsList"></div>
+</div>
+
+<div id="market" class="hidden"></div>
+
+<div id="trade" class="hidden">
+<div class="card">
+<h3 id="name"></h3>
+<canvas id="chart"></canvas>
+</div>
+<div class="card">
+<input id="buyVal" placeholder="Valor R$">
+<button onclick="buy()">Comprar</button>
+<input id="sellVal" placeholder="Qtd">
+<button onclick="sell()">Vender</button>
+<p id="msg"></p>
+</div>
+</div>
+
+</div>
+
+<div class="tabs">
+<div class="tab active" onclick="showTab('news',event)">Noticias</div>
+<div class="tab" onclick="showTab('market',event)">Criptos</div>
+<div class="tab" onclick="showTab('trade',event)">Trade</div>
+</div>
+</div>
+
+<script>
+let brl=3900,prices={},wallet={},current='',chart;
+const assets=['BTC','ETH','SOL','ADA','XRP','DOGE','DOT','BNB','AVAX','MATIC','LTC','TRX','ATOM','FIL','NEAR','ICP','ETC','XLM','APE','SAND','AAVE','EOS'];
+
+// LOGIN
+function enter(){
+ let name=document.getElementById('username').value;
+ if(!name) return alert('Digite seu nome');
+ document.getElementById('login').classList.add('hidden');
+ document.getElementById('app').classList.remove('hidden');
+ document.getElementById('userLabel').innerText=name+' | BitcoinSales';
+}
+
+// NEWS REAL (API simples)
+async function loadNews(){
+ try{
+  let res=await fetch('https://api.coingecko.com/api/v3/search/trending');
+  let data=await res.json();
+  let list=document.getElementById('newsList');
+  list.innerHTML='';
+  data.coins.forEach(c=>{
+    let div=document.createElement('div');
+    div.className='card';
+    div.innerText='🔥 '+c.item.name+' está em alta hoje';
+    list.appendChild(div);
+  });
+ }catch{
+  document.getElementById('newsList').innerHTML='<div class="card">Erro ao carregar notícias</div>';
+ }
+}
+
+function init(){
+ loadNews();
+ const m=document.getElementById('market');
+ assets.forEach(a=>{
+  prices[a]=Math.random()*50000;
+  wallet[a]=0;
+  const div=document.createElement('div');
+  div.className='card';
+  div.innerHTML=`<b>${a}</b><p class='price' id='p_${a}'></p>`;
+  div.onclick=()=>open(a);
+  m.appendChild(div);
+ });
+ updatePrices();
+}
+
+function updatePrices(){
+ assets.forEach(a=>{
+  prices[a]=Math.random()*50000;
+  document.getElementById('p_'+a).innerText='$ '+prices[a].toFixed(2);
+ });
+}
+setInterval(updatePrices,2000);
+
+function showTab(tab,e){
+ ['news','market','trade'].forEach(id=>document.getElementById(id).classList.add('hidden'));
+ document.getElementById(tab).classList.remove('hidden');
+ document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+ if(e) e.target.classList.add('active');
+}
+
+function open(a){
+ current=a;
+ showTab('trade');
+ document.getElementById('name').innerText=a;
+ drawChart();
+}
+
+function drawChart(){
+ const data=Array.from({length:20},()=>Math.random()*100);
+ const ctx=document.getElementById('chart').getContext('2d');
+ if(chart)chart.destroy();
+ chart=new Chart(ctx,{type:'line',data:{labels:data.map((_,i)=>i),datasets:[{data,borderColor:'#3b82f6'}]}});
+}
+
+function buy(){
+ let v=parseFloat(document.getElementById('buyVal').value);
+ if(v>0 && v<=brl){wallet[current]+=v/prices[current];brl-=v;update();msg('Compra OK')}else msg('Erro')
+}
+
+function sell(){
+ let q=parseFloat(document.getElementById('sellVal').value);
+ if(q>0 && q<=wallet[current]){brl+=q*prices[current];wallet[current]-=q;update();msg('Venda OK')}else msg('Erro')
+}
+
+function update(){document.getElementById('balance').innerText='R$ '+brl.toFixed(2)}
+function msg(t){document.getElementById('msg').innerText=t}
+
+function editBalance(){
+ let v=prompt('Novo saldo:');
+ if(v){brl=parseFloat(v);update();}
+}
+
+init();
+</script>
+</body>
+</html>
